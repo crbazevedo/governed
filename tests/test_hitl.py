@@ -74,8 +74,9 @@ class TestHITLMessage:
 
     def test_vt_tier_validation(self):
         import pytest
+        from pydantic import ValidationError
 
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             HITLMessage(intent=HITLIntent.INFORM, summary="Bad", vt_tier=5)
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             HITLMessage(intent=HITLIntent.INFORM, summary="Bad", vt_tier=-1)

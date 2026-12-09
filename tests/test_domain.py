@@ -10,7 +10,6 @@ from governed_agents.domain import (
 )
 from governed_agents.handler import ActionContext, Verdict
 
-
 # ── DomainScope enum ─────────────────────────────────────────────────
 
 

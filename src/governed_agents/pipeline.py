@@ -267,7 +267,7 @@ class GovernancePipeline:
             # Inject deferred handlers into the next group
             if deferred:
                 if idx + 1 < len(groups):
-                    next_priority, next_group = groups[idx + 1]
+                    _, next_group = groups[idx + 1]
                     next_group.extend(deferred)
                 else:
                     # No next group -- create a synthetic trailing group
@@ -419,10 +419,9 @@ class GovernancePipeline:
                 )
                 return None
             else:
-                logger.error(
+                logger.exception(
                     "Non-optional handler '%s' failed -- blocking pipeline: ",
                     reg.handler.name,
-                    exc_info=True,
                 )
                 return GovernanceResult.abort(
                     handler_name=reg.handler.name,

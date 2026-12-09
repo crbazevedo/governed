@@ -16,9 +16,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
-from typing import Awaitable, Callable
 
 from governed_agents.approval import (
     ApprovalBackend,

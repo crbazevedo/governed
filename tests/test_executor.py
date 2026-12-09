@@ -23,7 +23,6 @@ from governed_agents.executor import RecoveryExecutor
 from governed_agents.handler import GovernanceHandler
 from governed_agents.recovery import RecoveryAction, RecoveryPlan
 
-
 # ── Helpers ────────────────────────────────────────────────
 
 

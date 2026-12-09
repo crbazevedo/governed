@@ -12,8 +12,8 @@ from governed_agents import (
     GovernanceResult,
     RecoveryAction,
     RecoveryExecutor,
-    VTGovernanceHandler,
     Verdict,
+    VTGovernanceHandler,
 )
 from governed_agents.approval import ApprovalResponse, ApprovalStatus
 from governed_agents.handlers import PIIFilter, UXHandler

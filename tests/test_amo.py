@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from governed_agents._amo.dynamic_vt import DynamicVTHandler, _authority_to_vt, HAS_AMO
+from governed_agents._amo.dynamic_vt import HAS_AMO, DynamicVTHandler, _authority_to_vt
 from governed_agents.handler import ActionContext, Verdict
 
 

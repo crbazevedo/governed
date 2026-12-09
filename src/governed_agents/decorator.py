@@ -33,7 +33,8 @@ from __future__ import annotations
 import asyncio
 import functools
 import inspect
-from typing import Any, Callable, TypeVar
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 from governed_agents.handler import ActionContext, GovernanceResult, Verdict
 from governed_agents.pipeline import GovernancePipeline
