@@ -1,4 +1,4 @@
-"""governed-agents -- Governed autonomy middleware for AI agent systems.
+"""Governed -- Governed autonomy middleware for AI agent systems.
 
 # Layer: Static (public API surface -- re-exports only)
 
@@ -31,7 +31,7 @@ from governed_agents.pipeline import ExecutionTrace, GovernancePipeline, Handler
 from governed_agents.recovery import RecoveryAction, RecoveryPlan
 from governed_agents.vt import VTGovernanceHandler, VTTier
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "ActionContext",

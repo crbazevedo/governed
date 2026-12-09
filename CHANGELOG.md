@@ -1,6 +1,12 @@
 # Changelog
 
-All notable changes to governed-agents are documented here.
+All notable changes to Governed are documented here.
+
+## [0.2.0] - 2026-12-09
+
+- Package the library as `crbazevedo-governed`. Python imports continue to use `governed_agents`.
+- Return the authorized context after recovery. Advisory handoffs keep the original operation blocked.
+- Bind approvals obtained during recovery to the reviewed operation, including its payload and execution scope.
 
 ## [0.1.0] - 2026-04-05
 

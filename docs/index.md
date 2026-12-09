@@ -1,17 +1,17 @@
-# governed-agents
+# Governed
 
 **Governed autonomy middleware for AI agent systems.**
 
-`governed-agents` is a Python library that controls *how much* autonomy your AI agents have -- not just what they can say, but what they can *do*, when they can do it, and how much damage they can cause if they get it wrong. It provides risk-tiered authorization (VT0-VT4), temporal action windows, decision debt tracking, trust evolution, and cross-domain information barriers, while letting you plug in your own infrastructure for PII detection, cost tracking, audit logging, and human approval routing.
+Governed is a Python library that controls *how much* autonomy your AI agents have -- not just what they can say, but what they can *do*, when they can do it, and how much damage they can cause if they get it wrong. It provides risk-tiered authorization (VT0-VT4), temporal action windows, decision debt tracking, trust evolution, and cross-domain information barriers, while letting you plug in your own infrastructure for PII detection, cost tracking, audit logging, and human approval routing.
 
 > Other tools set guardrails. We calibrate autonomy.
 
 ## Install
 
-Install from this repository in a fresh virtual environment. The PyPI distribution named `governed-agents` belongs to a different project.
+This project's distribution is `crbazevedo-governed`. Python imports use `governed_agents`. Use a fresh virtual environment when moving from an older source installation.
 
 ```bash
-python -m pip install "governed-agents @ git+https://github.com/crbazevedo/governed.git@b8949efd2bd2260e866a2e6067379044fb0dfe3a"
+python -m pip install "crbazevedo-governed @ git+https://github.com/crbazevedo/governed.git@c60dace2fa54439a0fca53c0faec172eabf48cbd"
 ```
 
 ## Quick Start
