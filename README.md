@@ -17,9 +17,7 @@
 This project's distribution is `crbazevedo-governed`. Python imports use `governed_agents`. Use a fresh virtual environment when moving from an older source installation.
 
 ```bash
-git clone https://github.com/crbazevedo/governed.git
-cd governed
-python -m pip install .
+python -m pip install "crbazevedo-governed @ git+https://github.com/crbazevedo/governed.git@c60dace2fa54439a0fca53c0faec172eabf48cbd"
 ```
 
 ## Quick start
