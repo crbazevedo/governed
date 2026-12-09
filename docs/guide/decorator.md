@@ -94,7 +94,7 @@ except GovernanceError as e:
     # Human-readable
     print(str(e))           # The reason string
     print(e.suggestion)     # "Request approval via ApprovalBackend..."
-    print(e.alternatives)   # ["Lower VT tier to VT1", "Request pre-approval"]
+    print(e.alternatives)   # ["Present a recommendation for owner review", "Request pre-approval"]
 
     # Programmatic
     if e.recovery:

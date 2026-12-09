@@ -78,7 +78,7 @@ async def main():
     result = await pipeline.execute(ctx_vt2)
     print(result.action)       # Verdict.BLOCK
     print(result.suggestion)   # "Request approval via ApprovalBackend..."
-    print(result.alternatives) # ["Lower VT tier to VT1", "Request pre-approval"]
+    print(result.alternatives) # ["Present a recommendation for owner review", "Request pre-approval"]
 
 asyncio.run(main())
 ```

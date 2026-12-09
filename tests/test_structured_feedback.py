@@ -59,7 +59,7 @@ class TestVTFeedback:
         assert "ApprovalBackend" in result.suggestion
         assert "vt2_approved" in result.suggestion
         assert len(result.alternatives) == 2
-        assert "Lower VT tier to VT1" in result.alternatives
+        assert "Present a recommendation for owner review" in result.alternatives
 
     async def test_vt3_block_has_suggestion(self):
         handler = VTGovernanceHandler()

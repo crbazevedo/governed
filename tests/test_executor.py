@@ -7,6 +7,7 @@ dead suggestions.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -372,88 +373,25 @@ class TestUseCheaperResource:
 
 
 class TestDowngradeToAdvisory:
-    async def test_downgrade_vt_then_allow(self):
-        recovery = RecoveryPlan(
-            primary=RecoveryAction.DOWNGRADE_TO_ADVISORY,
+    @pytest.mark.parametrize("tier", [0, 2, 3])
+    async def test_downgrade_retains_block_and_tier(self, tier):
+        plan = RecoveryPlan(primary=RecoveryAction.DOWNGRADE_TO_ADVISORY)
+        pipeline = GovernancePipeline()
+        pipeline.add(AlwaysBlock(plan))
+        callback = AsyncMock()
+        executor = RecoveryExecutor(pipeline, on_recovery=callback)
+        ctx = ActionContext(action="deploy", agent_id="eng", vt_tier=tier)
+
+        outcome = await executor.execute(ctx)
+
+        assert outcome.final_result.action == Verdict.BLOCK
+        assert outcome.succeeded is False
+        assert outcome.authorized_context is None
+        assert outcome.attempts == 1
+        assert outcome.recovery_actions_taken == [RecoveryAction.DOWNGRADE_TO_ADVISORY]
+        callback.assert_awaited_once_with(
+            RecoveryAction.DOWNGRADE_TO_ADVISORY, replace(ctx, metadata={"advisory_only": True})
         )
-        # Handler blocks VT >= 2
-        handler = VTCheckHandler(threshold=2, recovery=recovery)
-        pipeline = GovernancePipeline()
-        pipeline.add(handler)
-        executor = RecoveryExecutor(pipeline)
-        ctx = ActionContext(action="deploy", agent_id="eng", vt_tier=2)
-
-        outcome = await executor.execute(ctx)
-
-        assert outcome.succeeded is True
-        assert outcome.attempts == 2
-        assert RecoveryAction.DOWNGRADE_TO_ADVISORY in outcome.recovery_actions_taken
-
-    async def test_downgrade_sets_advisory_flag(self):
-        recovery = RecoveryPlan(primary=RecoveryAction.DOWNGRADE_TO_ADVISORY)
-
-        seen: list[ActionContext] = []
-
-        class SpyHandler(GovernanceHandler):
-            @property
-            def name(self):
-                return "spy"
-
-            async def evaluate(self, context):
-                seen.append(context)
-                if context.vt_tier >= 3:
-                    return GovernanceResult.abort(
-                        handler_name=self.name,
-                        reason="VT3 blocked",
-                        recovery=recovery,
-                    )
-                return GovernanceResult.continue_(handler_name=self.name)
-
-        pipeline = GovernancePipeline()
-        pipeline.add(SpyHandler())
-        executor = RecoveryExecutor(pipeline)
-        ctx = ActionContext(action="deploy", agent_id="eng", vt_tier=3)
-
-        outcome = await executor.execute(ctx)
-
-        assert outcome.succeeded is True
-        assert seen[1].vt_tier == 2
-        assert seen[1].metadata.get("advisory_only") is True
-
-    async def test_downgrade_floors_at_vt0(self):
-        recovery = RecoveryPlan(primary=RecoveryAction.DOWNGRADE_TO_ADVISORY)
-
-        seen: list[ActionContext] = []
-
-        class SpyHandler(GovernanceHandler):
-            call_count = 0
-
-            @property
-            def name(self):
-                return "spy"
-
-            async def evaluate(self, context):
-                self.call_count += 1
-                seen.append(context)
-                # Only block the first call
-                if self.call_count == 1:
-                    return GovernanceResult.abort(
-                        handler_name=self.name,
-                        reason="Blocked",
-                        recovery=recovery,
-                    )
-                return GovernanceResult.continue_(handler_name=self.name)
-
-        pipeline = GovernancePipeline()
-        pipeline.add(SpyHandler())
-        executor = RecoveryExecutor(pipeline)
-        ctx = ActionContext(action="read", agent_id="bot", vt_tier=0)
-
-        outcome = await executor.execute(ctx)
-
-        assert outcome.succeeded is True
-        # VT0 downgraded stays at 0 (can't go below)
-        assert seen[1].vt_tier == 0
 
 
 # ── Test 7: RETRY_WITH_APPROVAL (approved) ─────────────────
@@ -616,8 +554,9 @@ class TestFallbackToAlternative:
 
         outcome = await executor.execute(ctx)
 
-        assert outcome.succeeded is True
-        assert outcome.attempts == 2
+        assert outcome.succeeded is False
+        assert outcome.authorized_context is None
+        assert outcome.attempts == 1
         # Should have used the alternative, not the primary
         assert RecoveryAction.DOWNGRADE_TO_ADVISORY in outcome.recovery_actions_taken
         assert RecoveryAction.DELEGATE_TO_HUMAN not in outcome.recovery_actions_taken

@@ -193,7 +193,7 @@ class VTGovernanceHandler(GovernanceHandler):
                     "then retry with metadata['vt2_approved']=True"
                 ),
                 alternatives=[
-                    "Lower VT tier to VT1",
+                    "Present a recommendation for owner review",
                     "Request pre-approval for this action type",
                 ],
                 recovery=RecoveryPlan(

@@ -22,7 +22,7 @@ Every recovery strategy has a typed name:
 | `RETRY_LOWER_SCOPE` | Action was too broad. Reduce scope and retry. |
 | `RETRY_AFTER_DELAY` | Rate limit or temporal constraint. Wait and retry. |
 | `DELEGATE_TO_HUMAN` | Agent cannot handle this. Route to a human. |
-| `DOWNGRADE_TO_ADVISORY` | VT3/VT4 block. Present a recommendation instead. |
+| `DOWNGRADE_TO_ADVISORY` | Advisory handoff. The original action stays blocked. |
 | `BATCH_WITH_OTHERS` | Frequency limit. Combine with other pending actions. |
 | `USE_CHEAPER_RESOURCE` | Budget limit. Switch to a cheaper model or tool. |
 | `SPLIT_ACTION` | Action is too large. Break into smaller parts. |
@@ -62,67 +62,26 @@ print(plan.all_actions)      # [RETRY_AFTER_DELAY, BATCH_WITH_OTHERS]
 print(plan.has(RecoveryAction.RETRY_AFTER_DELAY))  # True
 ```
 
-## Building a Programmatic Recovery Loop
-
-Here is a complete recovery loop that an agent framework can implement:
+## Dispatch after automatic recovery
 
 ```python
-import asyncio
-from governed_agents import GovernancePipeline, ActionContext, Verdict
-from governed_agents.recovery import RecoveryAction
+from governed_agents import RecoveryExecutor
 
-async def execute_with_recovery(
-    pipeline: GovernancePipeline,
-    ctx: ActionContext,
-    max_retries: int = 3,
-) -> tuple[bool, ActionContext]:
-    """Execute an action with automatic recovery on BLOCK."""
-
-    for attempt in range(max_retries):
-        result = await pipeline.execute(ctx)
-
-        if result.action == Verdict.ALLOW:
-            return True, ctx
-
-        if result.action != Verdict.BLOCK or not result.recovery:
-            return False, ctx
-
-        plan = result.recovery
-
-        if plan.primary == RecoveryAction.RETRY_AFTER_DELAY:
-            delay = plan.context.get("delay_seconds", 60)
-            await asyncio.sleep(delay)
-            continue  # Retry same context
-
-        elif plan.primary == RecoveryAction.RETRY_LOWER_SCOPE:
-            # Reduce scope -- implementation depends on your action
-            max_scope = plan.context.get("max_scope", "staging")
-            ctx.metadata["scope"] = max_scope
-            continue
-
-        elif plan.primary == RecoveryAction.USE_CHEAPER_RESOURCE:
-            # Switch to a cheaper model
-            ctx.metadata["model"] = "gpt-4o-mini"
-            continue
-
-        elif plan.primary == RecoveryAction.BATCH_WITH_OTHERS:
-            # Queue for batching -- return to caller
-            return False, ctx
-
-        elif plan.primary == RecoveryAction.DELEGATE_TO_HUMAN:
-            # Cannot recover automatically
-            return False, ctx
-
-        elif plan.primary == RecoveryAction.DOWNGRADE_TO_ADVISORY:
-            # Present as recommendation instead of executing
-            ctx.metadata["advisory_mode"] = True
-            return False, ctx
-
-        else:
-            return False, ctx
-
-    return False, ctx
+outcome = await RecoveryExecutor(pipeline).execute(request)
+authorized = outcome.authorized_context
+if authorized is not None:
+    await dispatch(authorized)
 ```
+
+The application adapter must resolve the tool, principal, tier, arguments and
+execution options from this single snapshot. Reusing the original request or
+merging its arguments back in can undo a scope reduction. Treat each returned
+copy as read-only during dispatch. `succeeded` is a status field.
+
+Advisory recovery returns the blocking verdict and records
+`DOWNGRADE_TO_ADVISORY` in the recovery history. The callback receives a
+notification at the existing tier. A separately executable recommendation
+requires its own action and governance evaluation.
 
 ## GovernanceError in the Decorator
 
@@ -143,7 +102,7 @@ try:
     await send_email(to="client@corp.com", body="Proposal")
 except GovernanceError as e:
     print(e.suggestion)    # "Request approval via ApprovalBackend..."
-    print(e.alternatives)  # ["Lower VT tier to VT1", "Request pre-approval"]
+    print(e.alternatives)  # ["Present a recommendation for owner review", "Request pre-approval"]
 
     if e.recovery:
         print(e.recovery.primary)  # RecoveryAction.RETRY_WITH_APPROVAL

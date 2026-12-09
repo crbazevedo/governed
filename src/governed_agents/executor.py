@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from typing import Awaitable, Callable
 
@@ -40,10 +41,17 @@ class RecoveryOutcome:
     recovery_actions_taken: list[RecoveryAction] = field(default_factory=list)
     approved_by: str = ""  # Who approved (if approval was obtained)
 
+    _authorized_context: ActionContext | None = field(default=None, repr=False)
+
+    @property
+    def authorized_context(self) -> ActionContext | None:
+        """An isolated copy of the final executable context, when authorized."""
+        return deepcopy(self._authorized_context) if self.succeeded else None
+
     @property
     def succeeded(self) -> bool:
         """Did the action ultimately pass governance?"""
-        return self.final_result.action != Verdict.BLOCK
+        return self.final_result.action == Verdict.ALLOW and self._authorized_context is not None
 
 
 class RecoveryExecutor:
@@ -59,8 +67,9 @@ class RecoveryExecutor:
 
         executor = RecoveryExecutor(pipeline)
         outcome = await executor.execute(ctx)
-        # Executor automatically attempted recovery strategies
-        # outcome.succeeded tells you if it worked
+        authorized = outcome.authorized_context
+        if authorized is not None:
+            await dispatch(authorized)
 
     Recovery strategies executed automatically:
 
@@ -68,7 +77,7 @@ class RecoveryExecutor:
     - RETRY_WITH_APPROVAL: calls ApprovalBackend, waits, retries with approval
     - RETRY_LOWER_SCOPE: removes high-risk payload fields, retries
     - USE_CHEAPER_RESOURCE: sets metadata flag for cheaper model, retries
-    - DOWNGRADE_TO_ADVISORY: lowers VT tier and marks as advisory, retries
+    - DOWNGRADE_TO_ADVISORY: retains the block and ends automatic recovery
     - DELEGATE_TO_HUMAN, BATCH_WITH_OTHERS, SPLIT_ACTION: not auto-executed
       (these require external coordination; reported in outcome)
 
@@ -97,77 +106,69 @@ class RecoveryExecutor:
     async def execute(self, context: ActionContext) -> RecoveryOutcome:
         """Execute the pipeline with automatic recovery on block."""
         actions_taken: list[RecoveryAction] = []
-        current_ctx = context
+        current_ctx = deepcopy(context)
         approved_by = ""
+        attempt = 0
 
-        for attempt in range(1, self._max_retries + 2):  # +1 initial, +1 fence
-            result = await self._pipeline.execute(current_ctx)
+        while True:
+            attempt += 1
+            advisory_only = bool(current_ctx.metadata.get("advisory_only"))
+            result, evaluated = await self._pipeline.execute_with_context(current_ctx)
+            if advisory_only or evaluated.metadata.get("advisory_only"):
+                if result.action != Verdict.BLOCK:
+                    result = GovernanceResult.abort("recovery_executor", "Advisory-only action")
+                break
 
-            # If not blocked, we're done
-            if result.action != Verdict.BLOCK:
+            if result.action == Verdict.ALLOW:
                 return RecoveryOutcome(
                     final_result=result,
                     attempts=attempt,
                     recovery_actions_taken=actions_taken,
                     approved_by=approved_by,
+                    _authorized_context=deepcopy(evaluated),
                 )
 
-            # No recovery plan or max retries reached
-            if result.recovery is None or attempt > self._max_retries:
-                return RecoveryOutcome(
-                    final_result=result,
-                    attempts=attempt,
-                    recovery_actions_taken=actions_taken,
-                )
+            if (
+                result.action != Verdict.BLOCK
+                or result.recovery is None
+                or attempt > self._max_retries
+            ):
+                break
 
-            # Try to execute the primary recovery action
-            recovery = result.recovery
-            action = recovery.primary
+            plan = result.recovery
+            for action in plan.all_actions:
+                if action == RecoveryAction.DOWNGRADE_TO_ADVISORY:
+                    # The blocked operation can be described to a human. Performing
+                    # a recommendation would require its own action and policy check.
+                    actions_taken.append(action)
+                    if self._on_recovery:
+                        advisory = replace(
+                            evaluated, metadata={**evaluated.metadata, "advisory_only": True}
+                        )
+                        await self._on_recovery(action, deepcopy(advisory))
+                    return RecoveryOutcome(result, attempt, actions_taken)
 
-            new_ctx, who = await self._execute_recovery(action, current_ctx, recovery)
-
-            if new_ctx is None:
-                # Primary failed -- try alternatives
-                executed = False
-                for alt in recovery.alternatives:
-                    new_ctx, who = await self._execute_recovery(alt, current_ctx, recovery)
-                    if new_ctx is not None:
-                        action = alt
-                        executed = True
-                        break
-
-                if not executed:
-                    # No recovery action could be executed automatically
-                    return RecoveryOutcome(
-                        final_result=result,
-                        attempts=attempt,
-                        recovery_actions_taken=actions_taken,
-                    )
+                new_ctx, who = await self._execute_recovery(action, evaluated, plan)
+                if new_ctx is not None:
+                    break
+            else:
+                break
 
             if who:
                 approved_by = who
 
             actions_taken.append(action)
-
             if self._on_recovery:
-                await self._on_recovery(action, new_ctx)
-
+                await self._on_recovery(action, deepcopy(new_ctx))
             logger.info(
                 "RecoveryExecutor: attempt %d, action=%s, recovery=%s",
                 attempt,
-                current_ctx.action,
+                evaluated.action,
                 action.value,
             )
-
             current_ctx = new_ctx
 
-        # Safety: should not normally reach here
-        result = await self._pipeline.execute(current_ctx)
-        return RecoveryOutcome(
-            final_result=result,
-            attempts=self._max_retries + 1,
-            recovery_actions_taken=actions_taken,
-        )
+        return RecoveryOutcome(result, attempt, actions_taken)
 
     async def _execute_recovery(
         self,
@@ -240,11 +241,6 @@ class RecoveryExecutor:
             if estimated > 0:
                 new_meta["estimated_cost_usd"] = estimated * 0.3
             return replace(ctx, metadata=new_meta), ""
-
-        if action == RecoveryAction.DOWNGRADE_TO_ADVISORY:
-            new_meta = {**ctx.metadata, "advisory_only": True}
-            new_vt = max(0, ctx.vt_tier - 1)
-            return replace(ctx, vt_tier=new_vt, metadata=new_meta), ""
 
         # DELEGATE_TO_HUMAN, BATCH_WITH_OTHERS, SPLIT_ACTION
         # These require external coordination and can't be auto-executed
