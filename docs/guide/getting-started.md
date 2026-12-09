@@ -5,20 +5,25 @@ This guide walks you through your first governed pipeline in five minutes.
 ## Prerequisites
 
 - Python 3.10 or later
-- pip (or any PEP 517 installer)
+- pip and Git
 
 ## Install
 
+Install from this repository in a fresh virtual environment. The PyPI distribution named `governed-agents` belongs to a different project.
+
 ```bash
-pip install governed-agents
+python -m pip install "governed-agents @ git+https://github.com/crbazevedo/governed.git@b8949efd2bd2260e866a2e6067379044fb0dfe3a"
 ```
 
 Optional extras:
 
 ```bash
-pip install governed-agents[amo]       # AMO dynamic VT optimization
-pip install governed-agents[presidio]  # Presidio PII detection backend
-pip install governed-agents[viz]       # Rich terminal output
+# AMO dynamic VT optimization
+python -m pip install "governed-agents[amo] @ git+https://github.com/crbazevedo/governed.git@b8949efd2bd2260e866a2e6067379044fb0dfe3a"
+# Presidio PII detection backend
+python -m pip install "governed-agents[presidio] @ git+https://github.com/crbazevedo/governed.git@b8949efd2bd2260e866a2e6067379044fb0dfe3a"
+# Rich terminal output
+python -m pip install "governed-agents[viz] @ git+https://github.com/crbazevedo/governed.git@b8949efd2bd2260e866a2e6067379044fb0dfe3a"
 ```
 
 ## Your First Pipeline in 5 Minutes

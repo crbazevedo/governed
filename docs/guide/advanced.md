@@ -272,7 +272,8 @@ Allowed cross-domain fields (default): `timestamp`, `duration_minutes`, `urgency
 The Axiom of Minimal Oversight (AMO) replaces static VT tier assignment with information-theoretic authority allocation. Instead of hardcoding "this action is VT2," the AMO computes the optimal oversight level based on measured agent competence.
 
 ```bash
-pip install governed-agents[amo]
+# From a checkout of crbazevedo/governed
+python -m pip install '.[amo]'
 ```
 
 ```python

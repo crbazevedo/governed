@@ -80,7 +80,7 @@ pipeline.add(PIIFilter(detector=PresidioPIIDetector()))
 ```
 
 !!! tip
-    Install the presidio extra: `pip install governed-agents[presidio]`
+    From a checkout of `crbazevedo/governed`, install the extra with `python -m pip install '.[presidio]'`.
 
 ---
 

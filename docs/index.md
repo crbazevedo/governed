@@ -8,8 +8,10 @@
 
 ## Install
 
+Install from this repository in a fresh virtual environment. The PyPI distribution named `governed-agents` belongs to a different project.
+
 ```bash
-pip install governed-agents
+python -m pip install "governed-agents @ git+https://github.com/crbazevedo/governed.git@b8949efd2bd2260e866a2e6067379044fb0dfe3a"
 ```
 
 ## Quick Start
