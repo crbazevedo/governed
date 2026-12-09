@@ -55,13 +55,14 @@ ctx = ActionContext(action="send_email", agent_id="assistant", vt_tier=2,
                     payload={"to": "client@corp.com", "body": "Proposal"})
 
 outcome = await executor.execute(ctx)
-if outcome.succeeded:
-    print(f"Passed after {outcome.attempts} attempt(s)")
+authorized = outcome.authorized_context
+if authorized is not None:
+    await dispatch(authorized)  # Application adapter consumes the whole approved context.
 else:
     print(f"Blocked. Recovery tried: {outcome.recovery_actions_taken}")
 ```
 
-The executor automatically attempts recovery strategies: delays for rate limits, scope reduction for PII, VT downgrade for advisory mode, and approval workflows for VT2+ actions.
+The executor automatically attempts recovery strategies: delays for rate limits, scope reduction for PII, advisory handoff with execution blocked, and approval workflows for VT2+ actions.
 
 ### From TOML config (declarative, multi-domain)
 

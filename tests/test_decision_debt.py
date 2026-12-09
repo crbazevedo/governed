@@ -12,19 +12,18 @@ from governed_agents.decision_debt import (
     DecisionDebtLedger,
 )
 
-
 # ── DecisionDebt lifecycle ────────────────────────────────────────────
 
 
 class TestDecisionDebtLifecycle:
     def _make_debt(self, **kwargs) -> DecisionDebt:
-        defaults = dict(
-            debt_id="D001",
-            action="deploy_prod",
-            agent_id="eng",
-            vt_tier=2,
-            summary="Deploy to production",
-        )
+        defaults = {
+            "debt_id": "D001",
+            "action": "deploy_prod",
+            "agent_id": "eng",
+            "vt_tier": 2,
+            "summary": "Deploy to production",
+        }
         defaults.update(kwargs)
         return DecisionDebt(**defaults)
 
@@ -82,13 +81,13 @@ class TestDecisionDebtLifecycle:
 
 class TestDecisionDebtEscalation:
     def _make_debt(self, **kwargs) -> DecisionDebt:
-        defaults = dict(
-            debt_id="D001",
-            action="deploy_prod",
-            agent_id="eng",
-            vt_tier=2,
-            summary="Deploy to production",
-        )
+        defaults = {
+            "debt_id": "D001",
+            "action": "deploy_prod",
+            "agent_id": "eng",
+            "vt_tier": 2,
+            "summary": "Deploy to production",
+        }
         defaults.update(kwargs)
         return DecisionDebt(**defaults)
 
@@ -155,13 +154,13 @@ class TestDecisionDebtEscalation:
 
 class TestDecisionDebtRiskScore:
     def _make_debt(self, **kwargs) -> DecisionDebt:
-        defaults = dict(
-            debt_id="D001",
-            action="deploy_prod",
-            agent_id="eng",
-            vt_tier=2,
-            summary="Deploy to production",
-        )
+        defaults = {
+            "debt_id": "D001",
+            "action": "deploy_prod",
+            "agent_id": "eng",
+            "vt_tier": 2,
+            "summary": "Deploy to production",
+        }
         defaults.update(kwargs)
         return DecisionDebt(**defaults)
 
@@ -206,13 +205,13 @@ class TestDecisionDebtRiskScore:
 
 class TestDecisionDebtLedger:
     def _make_debt(self, debt_id: str, **kwargs) -> DecisionDebt:
-        defaults = dict(
-            debt_id=debt_id,
-            action="action",
-            agent_id="eng",
-            vt_tier=2,
-            summary="Summary",
-        )
+        defaults = {
+            "debt_id": debt_id,
+            "action": "action",
+            "agent_id": "eng",
+            "vt_tier": 2,
+            "summary": "Summary",
+        }
         defaults.update(kwargs)
         return DecisionDebt(**defaults)
 

@@ -267,7 +267,7 @@ class GovernancePipeline:
             # Inject deferred handlers into the next group
             if deferred:
                 if idx + 1 < len(groups):
-                    next_priority, next_group = groups[idx + 1]
+                    _, next_group = groups[idx + 1]
                     next_group.extend(deferred)
                 else:
                     # No next group -- create a synthetic trailing group
@@ -280,8 +280,18 @@ class GovernancePipeline:
 
             if all_parallel and len(ready) > 1:
                 result = await self._execute_parallel_traced(ready, context, handler_traces)
+                if (
+                    result is not None
+                    and result.action == Verdict.MODIFY
+                    and result.modified_context is not None
+                ):
+                    context = result.modified_context
+                    context_modifications += 1
             else:
-                result = await self._execute_sequential_traced(ready, context, handler_traces)
+                result, context, modifications = await self._execute_sequential_traced(
+                    ready, context, handler_traces
+                )
+                context_modifications += modifications
 
             # Track completed handler names
             for reg in ready:
@@ -302,10 +312,6 @@ class GovernancePipeline:
                     alternatives=list(result.alternatives),
                 )
                 return result, trace, context
-
-            if result.action == Verdict.MODIFY and result.modified_context is not None:
-                context = result.modified_context
-                context_modifications += 1
 
         final = GovernanceResult.continue_(reason="All handlers passed")
         total_ms = (time.perf_counter_ns() - pipeline_start) / 1_000_000
@@ -346,9 +352,9 @@ class GovernancePipeline:
         group: list[HandlerRegistration],
         context: ActionContext,
         handler_traces: list[HandlerTrace],
-    ) -> GovernanceResult | None:
-        """Execute a sequential group one at a time, recording traces."""
-        last_modify: GovernanceResult | None = None
+    ) -> tuple[GovernanceResult | None, ActionContext, int]:
+        """Return the context seen by the blocker, or the last transformed context."""
+        modifications = 0
 
         for reg in group:
             result, htrace = await self._safe_check_traced(reg, context)
@@ -356,12 +362,12 @@ class GovernancePipeline:
             if result is None:
                 continue
             if result.action == Verdict.BLOCK:
-                return result
+                return result, context, modifications
             if result.action == Verdict.MODIFY and result.modified_context is not None:
                 context = result.modified_context
-                last_modify = result
+                modifications += 1
 
-        return last_modify
+        return None, context, modifications
 
     async def _safe_check_traced(
         self,
@@ -413,10 +419,9 @@ class GovernancePipeline:
                 )
                 return None
             else:
-                logger.error(
+                logger.exception(
                     "Non-optional handler '%s' failed -- blocking pipeline: ",
                     reg.handler.name,
-                    exc_info=True,
                 )
                 return GovernanceResult.abort(
                     handler_name=reg.handler.name,

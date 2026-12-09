@@ -4,10 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-
 from governed_agents.aow import AOWHandler, AOWState, AOWWindow
 from governed_agents.handler import ActionContext, Verdict
-
 
 # ── AOWWindow.evaluate() ──────────────────────────────────────────────
 

@@ -30,7 +30,7 @@ ctx = ActionContext(action="send_email", agent_id="assistant", vt_tier=2,
 result = await pipeline.execute(ctx)
 # result.action == Verdict.BLOCK (VT2 needs approval)
 # result.suggestion == "Request approval via ApprovalBackend..."
-# result.alternatives == ["Lower VT tier to VT1", "Request pre-approval"]
+# result.alternatives == ["Present a recommendation for owner review", "Request pre-approval"]
 ```
 
 Or use the decorator for zero-boilerplate governance:

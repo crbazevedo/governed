@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import pytest
 
 from governed_agents import (
@@ -12,7 +14,6 @@ from governed_agents import (
     GovernanceResult,
     Verdict,
 )
-
 
 # ── Helper handlers ──────────────────────────────
 
@@ -88,7 +89,7 @@ class FailHandler(GovernanceHandler):
 class OrderTracker(GovernanceHandler):
     """Tracks execution order."""
 
-    execution_order: list[str] = []
+    execution_order: ClassVar[list[str]] = []
 
     def __init__(self, handler_name: str) -> None:
         self._name = handler_name

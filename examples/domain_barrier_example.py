@@ -9,12 +9,12 @@ Run: python examples/domain_barrier_example.py
 import asyncio
 
 from governed_agents import ActionContext, GovernancePipeline, VTGovernanceHandler
-from governed_agents.handler import GovernanceHandler, GovernanceResult
 from governed_agents.domain import (
     DomainBarrierHandler,
     DomainScope,
     GovernanceProfile,
 )
+from governed_agents.handler import GovernanceHandler, GovernanceResult
 
 PROFILES = {
     DomainScope.PERSONAL: GovernanceProfile(

@@ -7,7 +7,6 @@ import pytest
 from governed_agents import ActionContext, Verdict
 from governed_agents.vt import VTGovernanceHandler, VTPolicy, VTTier
 
-
 # ── VTTier enum ──────────────────────────────────
 
 

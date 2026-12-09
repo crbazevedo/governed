@@ -79,8 +79,9 @@ class TestGovernedEvent:
 
     def test_vt_tier_bounds(self):
         import pytest
+        from pydantic import ValidationError
 
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             GovernedEvent(event_type="test", vt_tier=5)
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             GovernedEvent(event_type="test", vt_tier=-1)

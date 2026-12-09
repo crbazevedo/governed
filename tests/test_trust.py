@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 from governed_agents import ActionContext, Verdict
 from governed_agents.trust import (
     Outcome,
@@ -11,7 +10,6 @@ from governed_agents.trust import (
     TrustSignal,
     VTTransition,
 )
-
 
 # ── Helpers ─────────────────────────────────────
 

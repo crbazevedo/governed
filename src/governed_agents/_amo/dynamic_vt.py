@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 try:
     from minimal_oversight import analyze_pipeline
-    from minimal_oversight.models import Node, PipelineGraph, GovernancePolicy
+    from minimal_oversight.models import GovernancePolicy, Node, PipelineGraph
 
     HAS_AMO = True
 except ImportError:
@@ -165,7 +165,7 @@ class DynamicVTHandler(GovernanceHandler):
             )
 
         except Exception as exc:
-            logger.warning("DynamicVTHandler: AMO analysis failed: %s", exc)
+            logger.warning("DynamicVTHandler: AMO analysis failed: %s", exc, exc_info=True)
             return GovernanceResult.continue_(
                 handler_name=self.name,
                 reason=f"AMO analysis failed ({exc}), keeping VT{context.vt_tier}",

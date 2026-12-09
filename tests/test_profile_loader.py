@@ -10,7 +10,6 @@ import pytest
 from governed_agents import ActionContext, Verdict
 from governed_agents.profile_loader import load_domain_config, load_pipeline_config, load_profile
 
-
 # ── load_profile from dict ────────────────────────────────
 
 
