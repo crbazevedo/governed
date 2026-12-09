@@ -153,7 +153,7 @@ class FakeApprovalBackend(ApprovalBackend):
         self._requests.append(request)
 
     async def check_approval(self, trace_id: str) -> ApprovalResponse | None:
-        return self._auto
+        return replace(self._auto, trace_id=trace_id) if self._auto is not None else None
 
     async def cancel_approval(self, trace_id: str) -> None:
         self._cancelled.append(trace_id)

@@ -20,6 +20,7 @@ from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 
+from governed_agents._approval_scope import approval_digest
 from governed_agents.approval import (
     ApprovalBackend,
     ApprovalRequest,
@@ -30,6 +31,12 @@ from governed_agents.pipeline import GovernancePipeline
 from governed_agents.recovery import RecoveryAction, RecoveryPlan
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class _ApprovalReceipt:
+    subject_sha256: str
+    reviewer: str
 
 
 @dataclass
@@ -107,7 +114,7 @@ class RecoveryExecutor:
         """Execute the pipeline with automatic recovery on block."""
         actions_taken: list[RecoveryAction] = []
         current_ctx = deepcopy(context)
-        approved_by = ""
+        receipt: _ApprovalReceipt | None = None
         attempt = 0
 
         while True:
@@ -120,11 +127,19 @@ class RecoveryExecutor:
                 break
 
             if result.action == Verdict.ALLOW:
+                if receipt is not None and (
+                    evaluated.metadata.get("vt2_approved") is not True
+                    or approval_digest(evaluated) != receipt.subject_sha256
+                ):
+                    result = GovernanceResult.abort(
+                        "recovery_executor", "Final action differs from the approved request"
+                    )
+                    break
                 return RecoveryOutcome(
                     final_result=result,
                     attempts=attempt,
                     recovery_actions_taken=actions_taken,
-                    approved_by=approved_by,
+                    approved_by=receipt.reviewer if receipt else "",
                     _authorized_context=deepcopy(evaluated),
                 )
 
@@ -148,14 +163,14 @@ class RecoveryExecutor:
                         await self._on_recovery(action, deepcopy(advisory))
                     return RecoveryOutcome(result, attempt, actions_taken)
 
-                new_ctx, who = await self._execute_recovery(action, evaluated, plan)
+                new_ctx, grant = await self._execute_recovery(action, evaluated, plan)
                 if new_ctx is not None:
                     break
             else:
                 break
 
-            if who:
-                approved_by = who
+            if grant is not None:
+                receipt = grant
 
             actions_taken.append(action)
             if self._on_recovery:
@@ -175,11 +190,10 @@ class RecoveryExecutor:
         action: RecoveryAction,
         ctx: ActionContext,
         plan: RecoveryPlan,
-    ) -> tuple[ActionContext | None, str]:
+    ) -> tuple[ActionContext | None, _ApprovalReceipt | None]:
         """Execute a recovery action.
 
-        Returns (modified_context, approver_id) or (None, "") if
-        the action cannot be auto-executed.
+        Return the retry context and any receipt issued for this exact request.
         """
 
         if action == RecoveryAction.RETRY_AFTER_DELAY:
@@ -188,18 +202,23 @@ class RecoveryExecutor:
                 self._max_delay,
             )
             await asyncio.sleep(delay)
-            return ctx, ""  # Same context, just delayed
+            return ctx, None  # Same context, just delayed
 
         if action == RecoveryAction.RETRY_WITH_APPROVAL:
             if self._approval is None:
-                return None, ""  # No approval backend configured
+                return None, None  # No approval backend configured
 
-            trace_id = f"recovery-{uuid.uuid4().hex[:8]}"
+            ctx = deepcopy(ctx)
+            digest = approval_digest(ctx)
+            if digest is None:
+                return None, None
+            trace_id = f"recovery-{uuid.uuid4().hex}"
             request = ApprovalRequest(
                 trace_id=trace_id,
                 action=ctx.action,
                 agent_id=ctx.agent_id,
                 vt_tier=ctx.vt_tier,
+                metadata={"context_sha256": digest},
                 summary=f"Recovery: approve '{ctx.action}' by '{ctx.agent_id}'",
             )
             await self._approval.request_approval(request)
@@ -212,36 +231,39 @@ class RecoveryExecutor:
             while loop.time() < deadline:
                 response = await self._approval.check_approval(trace_id)
                 if response is not None:
+                    if response.trace_id != trace_id:
+                        await self._approval.cancel_approval(trace_id)
+                        return None, None
                     if response.status == ApprovalStatus.APPROVED:
                         new_meta = {**ctx.metadata, "vt2_approved": True}
                         return (
                             replace(ctx, metadata=new_meta),
-                            response.responded_by,
+                            _ApprovalReceipt(digest, response.responded_by),
                         )
                     if response.status == ApprovalStatus.DENIED:
-                        return None, ""
+                        return None, None
                     if response.status == ApprovalStatus.DEFERRED:
-                        return None, ""
+                        return None, None
                 await asyncio.sleep(0.5)
 
             # Timeout
             await self._approval.cancel_approval(trace_id)
-            return None, ""
+            return None, None
 
         if action == RecoveryAction.RETRY_LOWER_SCOPE:
             pii_fields = plan.context.get("pii_fields", [])
             high_risk = plan.context.get("high_risk_fields", [])
             drop = set(pii_fields) | set(high_risk)
             lower_payload = {k: v for k, v in ctx.payload.items() if k not in drop}
-            return replace(ctx, payload=lower_payload), ""
+            return replace(ctx, payload=lower_payload), None
 
         if action == RecoveryAction.USE_CHEAPER_RESOURCE:
             new_meta = {**ctx.metadata, "use_cheaper_model": True}
             estimated = ctx.metadata.get("estimated_cost_usd", 0)
             if estimated > 0:
                 new_meta["estimated_cost_usd"] = estimated * 0.3
-            return replace(ctx, metadata=new_meta), ""
+            return replace(ctx, metadata=new_meta), None
 
         # DELEGATE_TO_HUMAN, BATCH_WITH_OTHERS, SPLIT_ACTION
         # These require external coordination and can't be auto-executed
-        return None, ""
+        return None, None
