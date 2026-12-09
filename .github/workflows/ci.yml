@@ -39,8 +39,7 @@ jobs:
           readme = Path("README.md").read_text(encoding="utf-8")
           match = re.search(
               r'^python -m pip install "(governed-agents @ git\+https://github\.com/'
-              r'crbazevedo/governed\.git@([0-9a-f]{40}))"
-, readme, re.MULTILINE
+              r'crbazevedo/governed\.git@([0-9a-f]{40}))"$', readme, re.MULTILINE
           )
           assert match, "Expected the pinned source install in README.md"
           subprocess.run([sys.executable, "-m", "pip", "install", match[1]], check=True)
