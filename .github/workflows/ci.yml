@@ -22,5 +22,31 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e ".[dev]"
+      - run: python -m pip install ".[dev]"
       - run: pytest tests/ -v --tb=short
+      - name: Verify the documented install in a clean environment
+        if: matrix.python-version == '3.12'
+        run: |
+          python -m venv "$RUNNER_TEMP/governed-install"
+          "$RUNNER_TEMP/governed-install/bin/python" -I - <<'PY'
+          import json
+          import re
+          import subprocess
+          import sys
+          from importlib.metadata import distribution
+          from pathlib import Path
+
+          readme = Path("README.md").read_text(encoding="utf-8")
+          match = re.search(
+              r'^python -m pip install "(governed-agents @ git\+https://github\.com/'
+              r'crbazevedo/governed\.git@([0-9a-f]{40}))"$', readme, re.MULTILINE
+          )
+          assert match, "Expected the pinned source install in README.md"
+          subprocess.run([sys.executable, "-m", "pip", "install", match[1]], check=True)
+          dist = distribution("governed-agents")
+          origin = json.loads(dist.read_text("direct_url.json"))
+          assert origin["vcs_info"]["commit_id"] == match[2]
+          assert origin["url"] == "https://github.com/crbazevedo/governed.git"
+          from governed_agents import RecoveryOutcome
+          assert isinstance(RecoveryOutcome.authorized_context, property)
+          PY

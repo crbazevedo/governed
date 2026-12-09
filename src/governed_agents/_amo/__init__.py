@@ -2,7 +2,7 @@
 
 # Layer: Persistent (optional, requires minimal-oversight)
 
-Requires the [amo] extra: pip install governed-agents[amo]
+From a governed source checkout, install the AMO extra with `python -m pip install '.[amo]'`.
 """
 
 try:

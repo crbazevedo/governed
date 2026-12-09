@@ -7,7 +7,7 @@ to dynamically compute optimal authority allocation. Instead of static VT tiers
 per action, the AMO water-filling solution concentrates oversight where the
 marginal return is highest (moderate-competence agents, not weak or strong ones).
 
-Requires: pip install governed-agents[amo]
+From a governed source checkout, install the AMO extra with `python -m pip install '.[amo]'`.
 
 Reference:
     Azevedo, C.R.B. (2026). "Minimal Oversight: A Theory of Principled

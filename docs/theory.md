@@ -183,7 +183,8 @@ This is a design principle rather than a specific class. The library does not (y
 The `minimal-oversight` library provides the full AMO implementation:
 
 ```bash
-pip install governed-agents[amo]
+# From a checkout of crbazevedo/governed
+python -m pip install '.[amo]'
 ```
 
 Without it, `governed-agents` uses static VT tiers configured by the developer. With it, `DynamicVTHandler` replaces static assignment with information-theoretic allocation.
