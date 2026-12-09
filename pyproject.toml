@@ -1,6 +1,6 @@
 [project]
-name = "governed-agents"
-version = "0.1.0"
+name = "crbazevedo-governed"
+version = "0.2.0"
 description = "Governed autonomy middleware for AI agent systems"
 readme = "README.md"
 license = "MIT"
@@ -36,7 +36,7 @@ amo = ["minimal-oversight>=0.1.0"]
 presidio = ["presidio-analyzer>=2.2", "presidio-anonymizer>=2.2"]
 viz = ["rich>=13.0"]
 dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "ruff>=0.4", "mkdocs>=1.6", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.25"]
-all = ["governed-agents[amo,viz,dev]"]
+all = ["crbazevedo-governed[amo,viz,dev]"]
 
 [build-system]
 requires = ["setuptools>=68.0"]

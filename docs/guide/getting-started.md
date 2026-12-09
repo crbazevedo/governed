@@ -9,21 +9,23 @@ This guide walks you through your first governed pipeline in five minutes.
 
 ## Install
 
-Install from this repository in a fresh virtual environment. The PyPI distribution named `governed-agents` belongs to a different project.
+This project's distribution is `crbazevedo-governed`. Python imports use `governed_agents`. Use a fresh virtual environment when moving from an older source installation.
 
 ```bash
-python -m pip install "governed-agents @ git+https://github.com/crbazevedo/governed.git@b8949efd2bd2260e866a2e6067379044fb0dfe3a"
+git clone https://github.com/crbazevedo/governed.git
+cd governed
+python -m pip install .
 ```
 
 Optional extras:
 
 ```bash
 # AMO dynamic VT optimization
-python -m pip install "governed-agents[amo] @ git+https://github.com/crbazevedo/governed.git@b8949efd2bd2260e866a2e6067379044fb0dfe3a"
+python -m pip install '.[amo]'
 # Presidio PII detection backend
-python -m pip install "governed-agents[presidio] @ git+https://github.com/crbazevedo/governed.git@b8949efd2bd2260e866a2e6067379044fb0dfe3a"
+python -m pip install '.[presidio]'
 # Rich terminal output
-python -m pip install "governed-agents[viz] @ git+https://github.com/crbazevedo/governed.git@b8949efd2bd2260e866a2e6067379044fb0dfe3a"
+python -m pip install '.[viz]'
 ```
 
 ## Your First Pipeline in 5 Minutes
