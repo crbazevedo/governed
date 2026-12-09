@@ -1,6 +1,9 @@
 """Execution contract tests. The only dispatcher is an in-memory mock."""
 
+import hashlib
+import json
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -15,6 +18,7 @@ from governed_agents import (
     Verdict,
     VTGovernanceHandler,
 )
+from governed_agents.aow import AOWHandler, AOWWindow
 from governed_agents.approval import ApprovalResponse, ApprovalStatus
 from governed_agents.handlers import PIIFilter, UXHandler
 
@@ -141,11 +145,13 @@ async def test_advisory_marker_remains_non_executable(from_handler):
     simulate_dispatch(outcome).assert_not_called()
 
 
-async def test_vt2_approval_with_ux_delivers_the_approved_operation():
+@pytest.mark.parametrize("ux_first", [True, False], ids=["ux-before-vt", "ux-after-vt"])
+async def test_vt2_approval_with_ux_delivers_the_approved_operation(ux_first):
     approval = backend()
     pipeline = GovernancePipeline()
-    pipeline.add(UXHandler())
-    pipeline.add(VTGovernanceHandler())
+    handlers = [UXHandler(), VTGovernanceHandler()]
+    for handler in handlers if ux_first else reversed(handlers):
+        pipeline.add(handler)
     request = ActionContext("render", "reader", 2, {"rows": [1]}, {"scope": "demo"})
 
     outcome = await RecoveryExecutor(pipeline, approval_backend=approval).execute(request)
@@ -163,3 +169,131 @@ async def test_vt2_approval_with_ux_delivers_the_approved_operation():
     assert authorized.metadata["scope"] == "demo"
     assert authorized.metadata["governance_approval_verified"] is True
     assert authorized.metadata["hitl_message"].agent_id == "reader"
+
+
+async def test_approval_identifies_exact_scope_and_returns_verified_context():
+    approval = backend()
+    pipeline = GovernancePipeline()
+    pipeline.add(VTGovernanceHandler())
+    request = ActionContext("render", "reader", 2, {"rows": [1]}, {"scope": "demo"})
+    outcome = await RecoveryExecutor(pipeline, approval_backend=approval).execute(request)
+
+    sent = approval.request_approval.await_args.args[0]
+    wire = json.dumps(vars(request), sort_keys=True, separators=(",", ":"))
+    assert sent.metadata["context_sha256"] == hashlib.sha256(wire.encode("ascii")).hexdigest()
+    approval.check_approval.assert_awaited_once_with(sent.trace_id)
+    assert outcome.approved_by == "reviewer"
+    simulate_dispatch(outcome).assert_called_once_with(
+        replace(
+            request,
+            metadata={
+                "scope": "demo",
+                "vt2_approved": True,
+                "governance_approval_verified": True,
+                "governance_vt_tier": 2,
+            },
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "transform",
+    [
+        lambda c: replace(c, action="preview"),
+        lambda c: replace(c, agent_id="reader2"),
+        lambda c: replace(c, vt_tier=1),
+        lambda c: replace(c, payload={"rows": [True]}),
+        lambda c: replace(c, metadata={**c.metadata, "scope": "other"}),
+        lambda c: replace(c, metadata={**c.metadata, "vt2_approved": False}),
+    ],
+    ids=["action", "principal", "tier", "payload-type", "scope", "approval-flag"],
+)
+async def test_approval_does_not_transfer_to_a_changed_operation(transform):
+    pipeline = GovernancePipeline()
+    pipeline.add(VTGovernanceHandler())
+    pipeline.add(Transform(transform))
+    request = ActionContext("render", "reader", 2, {"rows": [1]}, {"scope": "demo"})
+    outcome = await RecoveryExecutor(pipeline, approval_backend=backend()).execute(request)
+    assert outcome.final_result.action == Verdict.BLOCK
+    simulate_dispatch(outcome).assert_not_called()
+
+
+async def test_unmatched_approval_receipt_grants_no_execution():
+    approval = backend()
+    approval.check_approval = AsyncMock(
+        return_value=ApprovalResponse("other", ApprovalStatus.APPROVED)
+    )
+    pipeline = GovernancePipeline()
+    pipeline.add(VTGovernanceHandler())
+    outcome = await RecoveryExecutor(pipeline, approval_backend=approval).execute(
+        ActionContext("render", "reader", 2)
+    )
+    assert not outcome.succeeded
+    simulate_dispatch(outcome).assert_not_called()
+    sent = approval.request_approval.await_args.args[0]
+    approval.cancel_approval.assert_awaited_once_with(sent.trace_id)
+
+
+@pytest.mark.parametrize("value", [float("nan"), ("a",), {1: "a"}])
+async def test_unrepresentable_approval_subject_stays_blocked(value):
+    approval = backend()
+    pipeline = GovernancePipeline()
+    pipeline.add(VTGovernanceHandler())
+    outcome = await RecoveryExecutor(pipeline, approval_backend=approval).execute(
+        ActionContext("render", "reader", 2, {"value": value})
+    )
+    approval.request_approval.assert_not_awaited()
+    simulate_dispatch(outcome).assert_not_called()
+
+
+@pytest.mark.parametrize("change", ["trace", "message", "routing"])
+async def test_ux_exemption_is_limited_to_derived_presentation(change):
+    def modify(ctx):
+        metadata = ctx.metadata.copy()
+        if change == "trace":
+            metadata["ux_trace_id"] = "unrelated"
+        elif change == "message":
+            metadata["hitl_message"] = metadata["hitl_message"].model_copy(
+                update={"fallback_action": "custom"}
+            )
+        else:
+            metadata["routing"] = "other"
+        return replace(ctx, metadata=metadata)
+
+    pipeline = GovernancePipeline()
+    pipeline.add(UXHandler())
+    pipeline.add(VTGovernanceHandler())
+    pipeline.add(Transform(modify))
+    approval = backend()
+    outcome = await RecoveryExecutor(pipeline, approval_backend=approval).execute(
+        ActionContext("render", "reader", 2, {"rows": [1]}, {"routing": "demo"})
+    )
+    approval.request_approval.assert_awaited_once()
+    assert outcome.final_result.action == Verdict.BLOCK
+    simulate_dispatch(outcome).assert_not_called()
+
+
+@pytest.mark.parametrize("change_deadline", [False, True])
+async def test_approval_binds_native_opportunity_window(change_deadline):
+    now = datetime.now(timezone.utc)
+    window = AOWWindow("render", earliest=now - timedelta(days=1), latest=now + timedelta(days=1))
+    pipeline = GovernancePipeline()
+    pipeline.add(AOWHandler())
+    pipeline.add(UXHandler())
+    pipeline.add(VTGovernanceHandler())
+    if change_deadline:
+
+        def extend(ctx):
+            updated = replace(
+                ctx.metadata["aow_windows"]["render"], latest=now + timedelta(days=2)
+            )
+            return replace(ctx, metadata={**ctx.metadata, "aow_windows": {"render": updated}})
+
+        pipeline.add(Transform(extend))
+    approval = backend()
+    outcome = await RecoveryExecutor(pipeline, approval_backend=approval).execute(
+        ActionContext("render", "reader", 2, {"rows": [1]}, {"aow_windows": {"render": window}})
+    )
+    approval.request_approval.assert_awaited_once()
+    assert outcome.succeeded is (not change_deadline)
+    assert simulate_dispatch(outcome).call_count == (0 if change_deadline else 1)

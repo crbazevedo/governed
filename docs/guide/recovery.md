@@ -83,6 +83,35 @@ Advisory recovery returns the blocking verdict and records
 notification at the existing tier. A separately executable recommendation
 requires its own action and governance evaluation.
 
+### Human approval during recovery
+
+An approval backend must reply with the request's trace ID. The request also
+carries a SHA-256 digest in `metadata["context_sha256"]`. Immediately before
+returning an executable context, the executor checks that the approval still
+covers the action, agent, VT tier, payload and application metadata. A change
+to routing, authority, arguments or an opportunity window requires a fresh
+approval. The backend controls the reviewer's view and authenticates the reply.
+
+The digest covers an object with the keys `action`, `agent_id`, `vt_tier`,
+`payload` and `metadata`. Native `AOWWindow` mappings have their own top-level
+`aow_windows` key, including each window's state, dependencies and deadlines.
+Timestamps use an ISO string and the datetime fold value. The executor encodes
+the result with Python's `json.dumps(sort_keys=True, separators=(",", ":"),
+ensure_ascii=True, allow_nan=False)` and hashes its ASCII bytes.
+
+The executor omits its own approval flag and the standard affirmative VT
+verification fields. The standard `UXHandler` review message and its matching
+display trace can be regenerated in either handler order. They are omitted only
+when the pair matches the built-in presentation derived from the current action.
+Dispatchers must treat these fields as display data. Application routing belongs
+in separate execution metadata and participates in the digest.
+
+Other payload and metadata values used for automatic human approval must be
+plain finite JSON data with text keys. If their scope cannot be represented,
+this strategy grants no execution. This receipt check applies to approvals
+obtained during the current recovery call. Host-supplied preapproval continues
+to depend on the host's own verification.
+
 ## GovernanceError in the Decorator
 
 When using the `@governed` decorator, BLOCK results raise `GovernanceError` with the full recovery information:
